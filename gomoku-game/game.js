@@ -5,6 +5,8 @@
   const CELL = 36; // pixels per cell
   const PAD = 18; // padding around the board
   const WIN_LEN = 5;
+  const BLINK_TIMES = 3; // flashes for the AI's last move
+  const BLINK_HALF = 180; // ms per on/off half-cycle
 
   const EMPTY = 0;
   const BLACK = 1;
@@ -28,6 +30,7 @@
   let winner = 0;
   let winLine = []; // winning cells [{x, y}]
   let aiThinking = false;
+  let aiBlink = null; // {row, col, start, end} while the AI's last stone flashes
 
   function reset() {
     board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
@@ -36,6 +39,7 @@
     winner = 0;
     winLine = [];
     aiThinking = false;
+    aiBlink = null;
     updateUI();
     draw();
     maybeAiMove();
@@ -54,6 +58,7 @@
     if (!inBounds(row, col) || cellAt(row, col) !== EMPTY || winner) {
       return false;
     }
+    aiBlink = null; // any new move cancels an in-flight flash
     board[row][col] = player;
     history.push({ row, col, player });
     const line = findWin(row, col, player);
@@ -65,6 +70,9 @@
     }
     updateUI();
     draw();
+    if (!winner && isAiPlayer(player)) {
+      startAiBlink(row, col);
+    }
     return true;
   }
 
@@ -113,6 +121,7 @@
     winner = 0;
     winLine = [];
     current = BLACK;
+    aiBlink = null;
     updateUI();
     draw();
   }
@@ -121,6 +130,36 @@
     if (mode === "pvp") return false;
     const aiColor = mode === "ai-black" ? BLACK : WHITE;
     return current === aiColor;
+  }
+
+  function isAiPlayer(player) {
+    if (mode === "pvp") return false;
+    const aiColor = mode === "ai-black" ? BLACK : WHITE;
+    return player === aiColor;
+  }
+
+  // Flash the AI's just-placed stone a few times so its position is easy to spot.
+  function startAiBlink(row, col) {
+    const now = performance.now();
+    aiBlink = { row, col, start: now, end: now + BLINK_TIMES * BLINK_HALF * 2 };
+    blinkLoop();
+  }
+
+  function blinkLoop() {
+    if (!aiBlink) return;
+    if (performance.now() >= aiBlink.end) {
+      aiBlink = null;
+      draw();
+      return;
+    }
+    draw();
+    requestAnimationFrame(blinkLoop);
+  }
+
+  function isBlinkOn() {
+    if (!aiBlink) return false;
+    const elapsed = performance.now() - aiBlink.start;
+    return Math.floor(elapsed / BLINK_HALF) % 2 === 0;
   }
 
   // ---- AI ---------------------------------------------------------
@@ -262,11 +301,19 @@
       }
     }
 
-    // Win line highlight
+    // Flashing ring around the AI's last move
+    if (aiBlink && isBlinkOn()) {
+      const v = cellAt(aiBlink.row, aiBlink.col);
+      if (v !== EMPTY) {
+        drawBlinkRing(PAD + aiBlink.col * CELL, PAD + aiBlink.row * CELL);
+      }
+    }
+
+    // Win line highlight: connect the winning stones and ring each of them.
     if (winLine.length) {
+      ctx.lineCap = "round";
       ctx.strokeStyle = "#ef4444";
       ctx.lineWidth = 4;
-      ctx.lineCap = "round";
       ctx.beginPath();
       winLine.forEach(({ row, col }, i) => {
         const x = PAD + col * CELL;
@@ -275,7 +322,37 @@
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
+
+      for (const { row, col } of winLine) {
+        const x = PAD + col * CELL;
+        const y = PAD + row * CELL;
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(x, y, CELL / 2 - 1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, CELL / 2 - 1, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
+  }
+
+  function drawBlinkRing(x, y) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.5)";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(x, y, CELL / 2 - 1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#0ea5e9";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, CELL / 2 - 1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawStone(x, y, player) {
@@ -384,6 +461,8 @@
       current: () => current,
       winner: () => winner,
       winLine: () => winLine,
+      aiBlink: () => aiBlink,
+      isBlinkOn,
       place,
       findWin,
       runInfo,
