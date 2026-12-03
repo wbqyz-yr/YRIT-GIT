@@ -80,42 +80,41 @@ body {
 
 .board-wrap {
   position: relative;
-  width: fit-content;
+  width: 100%;
+  max-width: 540px;
   margin: 0 auto;
 }
 
 canvas#board {
   display: block;
+  width: 100%;
+  height: auto;
   border-radius: 8px;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.overlay {
-  position: absolute;
-  inset: 0;
+/* Result banner shown below the board so it never covers the winning line. */
+.result {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.55);
-  border-radius: 8px;
-  backdrop-filter: blur(2px);
+  gap: 16px;
+  margin: 16px auto 0;
+  padding: 12px 20px;
+  background: #1e293b;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 12px;
 }
 
-.overlay[hidden] {
+.result[hidden] {
   display: none;
 }
 
-.overlay-card {
-  padding: 24px 32px;
-  background: var(--panel);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-}
-
-.overlay-title {
-  margin: 0 0 16px;
-  font-size: 22px;
+.result-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .controls {
@@ -175,4 +174,51 @@ canvas#board {
   margin-top: 14px;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* Phones: shrink chrome and let the board fill the screen width. */
+@media (max-width: 560px) {
+  body {
+    align-items: stretch;
+  }
+
+  .app {
+    width: 100%;
+    min-height: 100vh;
+    padding: 12px;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .header h1 {
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+
+  .subtitle {
+    margin: 2px 0 10px;
+    font-size: 12px;
+  }
+
+  .status {
+    margin-bottom: 10px;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+
+  .controls {
+    margin-top: 12px;
+    gap: 8px;
+  }
+
+  .btn {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .footer {
+    margin-top: 8px;
+  }
 }
